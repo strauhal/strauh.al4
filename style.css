@@ -25,10 +25,13 @@ iframe {
 	margin-left: 10vw;
 }
 
-p {
+p, .art-paragraph-text {
 	color: #fff;
 	font-weight: 100;
 	font-size: 14pt;
+}
+
+p {
 	margin-left: 15vw;
 	margin-right: 25vw;
 }

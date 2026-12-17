@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Artwork Seeker · strauh.al</title>
+<style>
+:root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #111827; color: #f3f4f6; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(1140px, calc(100% - 32px)); margin: 36px auto; }
+header, section { padding: 24px; background: #1f2937; border: 1px solid #374151; border-radius: 12px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(1.65rem, 4vw, 2.3rem); line-height: 1.2; color: #93c5fd; }
+h2 { font-size: 1.1rem; margin-bottom: 12px; }
+a { color: #a5caff; }
+.muted, small { color: #b9c5d7; }
+.status { margin-top: 14px; }
+progress { display: block; width: 100%; margin-top: 10px; accent-color: #60a5fa; }
+.totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 16px 0 0; }
+.totals div { padding: 9px 12px; background: #111827; border: 1px solid #374151; border-radius: 6px; }
+dt { font-size: .83rem; color: #b9c5d7; }
+dd { margin: 0; font-size: 1.45rem; font-variant-numeric: tabular-nums; }
+section { margin-top: 16px; }
+.controls, .pagination, .compare { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.controls label { display: grid; gap: 4px; }
+input, select, button, textarea { font: inherit; color: inherit; background: #111827; padding: 6px 10px; border: 1px solid #536176; border-radius: 6px; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
+.table { max-height: 60vh; margin: 16px 0; overflow: auto; border: 1px solid #374151; border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 9px 12px; border-bottom: 1px solid #374151; vertical-align: top; }
+th { position: sticky; top: 0; background: #111827; color: #b9c5d7; font-size: .85rem; }
+td button { border: 0; padding: 0; background: transparent; text-align: left; color: #a5caff; text-decoration: underline; }
+dialog { width: min(900px, calc(100% - 24px)); max-height: 86vh; overflow: auto; padding: 24px; border-radius: 12px; border: 1px solid #536176; background: #1f2937; color: inherit; }
+dialog::backdrop { background: #030712c9; }
+.close { float: right; margin-left: 14px; }
+.compare { align-items: start; }
+figure { margin: 12px 0; flex: 1 1 220px; min-width: 0; background: #111827; padding: 10px; }
+figure img { display: block; max-width: 100%; max-height: 220px; margin-bottom: 8px; }
+textarea { display: block; width: 100%; margin: 6px 0 10px; }
+details summary { cursor: pointer; }
+#batch-list { margin-bottom: 0; }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Artwork Seeker</h1>
+<p class="muted">Search museum collections, compare reproductions, and track the verified local catalog.</p>
+<p class="status" id="status" role="status">Connecting to the local seeker…</p>
+<progress id="progress" value="0" max="1" aria-label="Gallery links screened"></progress>
+<dl class="totals">
+<div><dt>Screened this run</dt><dd id="scanned">—</dd></div>
+<div><dt>With research leads</dt><dd id="leads">—</dd></div>
+<div><dt>Likely · review needed</dt><dd id="likely">—</dd></div>
+<div><dt>Provisional</dt><dd id="provisional">—</dd></div>
+<div><dt>Competing records</dt><dd id="ambiguous">—</dd></div>
+<div><dt>Earlier leads only</dt><dd id="earlier">—</dd></div>
+<div><dt>Without leads</dt><dd id="none">—</dd></div>
+<div><dt>Still unresolved</dt><dd id="unresolved">—</dd></div>
+<div><dt>Verified this run</dt><dd id="new-verified">—</dd></div>
+<div><dt>Verified catalog</dt><dd id="verified">—</dd></div>
+</dl>
+</header>
+<section aria-labelledby="heading">
+<h2 id="heading">Review queue</h2>
+<div class="controls">
+<label>Show <select id="filter">
+<option value="leads">Unresolved with leads</option>
+<option value="likely">Likely · review needed</option>
+<option value="provisional">Provisional</option>
+<option value="ambiguous">Competing records</option>
+<option value="earlier">Earlier leads only</option>
+<option value="none">Unresolved without indexed leads</option>
+<option value="notes">Saved review notes</option>
+<option value="verified">Verified catalog</option>
+</select></label>
+<label>Search <input id="query" type="search" autocomplete="off"></label>
+</div>
+<div class="table"><table><thead><tr><th scope="col">Gallery entry</th><th scope="col">Status</th><th scope="col">Sources</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="pagination">
+<button type="button" id="previous">Previous</button>
+<span class="muted" id="range"></span>
+<button type="button" id="next">Next</button>
+</div>
+</section>
+<section><details><summary>Recent screening batches</summary><ol id="batch-list"></ol></details></section>
+</main>
+<dialog id="review" aria-labelledby="review-title">
+<form method="dialog"><button class="close">Close</button></form>
+<h2 id="review-title"></h2>
+<div id="review-body"></div>
+<form id="note-form">
+<label for="note">Review note</label>
+<textarea id="note" rows="3" maxlength="1200"></textarea>
+<button type="submit">Save note</button>
+<span id="note-status" role="status"></span>
+</form>
+</dialog>
+<script>
+const get = id => document.getElementById(id);
+const format = new Intl.NumberFormat();
+const confidenceNames = {likely: 'Likely', provisional: 'Provisional', ambiguous: 'Competing records', earlier: 'Earlier lead', none: 'No lead'};
+const statusNames = {
+    candidate_unverified: 'Candidate unverified',
+    no_verified_match: 'No verified match',
+    ambiguous_variants: 'Ambiguous versions',
+    title_needs_review: 'Title needs review',
+    unsupported_preview_format_unverified: 'Other format · unverified',
+};
+let page = 0;
+let revision = 0;
+let tableSignature = '';
+let selected;
+let searchTimer;
+
+function element(tag, text) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    return node;
+}
+
+function link(text, url) {
+    const anchor = element('a', text);
+    if (/^https:\/\//i.test(url || '')) {
+        anchor.href = url;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+    }
+    return anchor;
+}
+
+function artworkFigure(title, artworkURL, imageURL, description) {
+    const figure = element('figure');
+    if (/^https:\/\//i.test(imageURL || '')) {
+        const image = element('img');
+        image.alt = title;
+        image.loading = 'lazy';
+        image.referrerPolicy = 'no-referrer';
+        image.src = imageURL;
+        figure.append(image);
+    }
+    const caption = element('figcaption');
+    caption.append(link(title, artworkURL));
+    if (description) caption.append(element('p', description));
+    figure.append(caption);
+    return figure;
+}
+
+function sources(row) {
+    return [...(row.moma_candidates || []), ...(row.nga_candidates || []), ...(row.cleveland_candidates || [])];
+}
+
+function openReview(row) {
+    selected = row;
+    get('review-title').textContent = row.gallery_label;
+    const comparisons = element('div');
+    comparisons.className = 'compare';
+    comparisons.append(artworkFigure('Gallery image', row.artwork_key, row.artwork_key));
+    for (const item of sources(row)) {
+        comparisons.append(artworkFigure(item.Title, item.URL, item.ImageURL,
+            [item.Artist, item.Date, item.Medium, item.Dimensions, item.AccessionNumber, item.comparison, item.date_evidence, confidenceNames[item.confidence]].filter(Boolean).join(' · ')));
+    }
+    const body = get('review-body');
+    body.replaceChildren(comparisons);
+    if (row.record) {
+        body.append(element('p', row.record.facts.join(' · ')), link(row.record.museum, row.record.url));
+        if (row.record.artistBiography) {
+            const bio = element('p', row.record.artistBiography.text + ' ');
+            bio.append(link('Artist biography', row.record.artistBiography.url));
+            body.append(bio);
+        }
+    } else {
+        const links = element('p');
+        links.append(link('Search for the artwork', row.search), ' · ', link('Research the artist', row.artist_search));
+        for (const [index, url] of (row.existing_leads || []).entries()) {
+            links.append(' · ', link('Earlier lead ' + (index + 1), url));
+        }
+        body.append(links);
+    }
+    get('note-form').hidden = Boolean(row.record);
+    get('note').value = row.note;
+    get('note-status').textContent = '';
+    get('review').showModal();
+}
+
+function update(data) {
+    page = data.page;
+    get('status').textContent = data.phase;
+    get('progress').max = Math.max(1, data.total);
+    get('progress').value = data.checked;
+    get('scanned').textContent = format.format(data.checked) + ' / ' + format.format(data.total);
+    get('leads').textContent = format.format(data.withLeads);
+    for (const level of ['likely', 'provisional', 'ambiguous', 'earlier', 'none']) {
+        get(level).textContent = format.format(data.confidence?.[level] ?? 0);
+    }
+    const total = Object.values(data.counts).reduce((sum, value) => sum + value, 0);
+    get('unresolved').textContent = format.format(total - (data.counts.vague_label || 0) - (data.counts.verified || 0));
+    get('new-verified').textContent = format.format(data.verifiedThisRun);
+    get('verified').textContent = format.format(data.counts.verified || 0);
+    get('range').textContent = data.matches
+        ? `${page * 25 + 1}–${Math.min(data.matches, (page + 1) * 25)} of ${format.format(data.matches)}`
+        : 'No entries in this view';
+    get('previous').disabled = page === 0;
+    get('next').disabled = (page + 1) * 25 >= data.matches;
+    get('batch-list').replaceChildren(...data.batches.map(batch =>
+        element('li', `Batch ${batch.number} · ${batch.count} screened · ${batch.leads} with current index leads`)));
+    const signature = JSON.stringify(data.rows);
+    if (signature === tableSignature) return;
+    tableSignature = signature;
+    get('rows').replaceChildren(...data.rows.map(row => {
+        const item = element('tr');
+        const open = element('button', row.gallery_label);
+        open.type = 'button';
+        open.onclick = () => openReview(row);
+        const name = element('td');
+        name.append(open);
+        const source = row.record ? row.record.museum : `${sources(row).length} current · ${row.existing_leads.length} earlier`;
+        item.append(name, element('td', row.record ? 'Verified' : confidenceNames[row.confidence] || statusNames[row.status] || row.status), element('td', source));
+        return item;
+    }));
+}
+
+async function refresh() {
+    const id = ++revision;
+    const params = new URLSearchParams({page, filter: get('filter').value, q: get('query').value});
+    try {
+        const response = await fetch('/api/run?' + params);
+        if (!response.ok) throw new Error('Progress unavailable');
+        const snapshot = await response.json();
+        if (id === revision) update(snapshot);
+    } catch {
+        if (id === revision) get('status').textContent = 'Disconnected · open this page from the local artwork seeker server.';
+    }
+}
+
+get('filter').onchange = () => { page = 0; refresh(); };
+get('query').oninput = () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { page = 0; refresh(); }, 150);
+};
+get('previous').onclick = () => { page--; refresh(); };
+get('next').onclick = () => { page++; refresh(); };
+get('note-form').onsubmit = async event => {
+    event.preventDefault();
+    get('note-status').textContent = 'Saving…';
+    try {
+        const response = await fetch('/api/note', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({artwork_key: selected.artwork_key, note: get('note').value}),
+        });
+        if (!response.ok) throw new Error('Save failed');
+        get('note-status').textContent = 'Review note saved.';
+        refresh();
+    } catch {
+        get('note-status').textContent = 'Could not save the note.';
+    }
+};
+refresh();
+setInterval(refresh, 2500);
+</script>
+</body>
+</html>

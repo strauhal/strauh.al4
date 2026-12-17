@@ -15,8 +15,11 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         const code = document.createElement('pre');
-        // textContent displays markup literally, without executing it.
-        code.textContent = source;
+        // Generated text keeps the decorative source out of browser Find.
+        code.dataset.source = source;
+        const sourceStyle = document.createElement('style');
+        sourceStyle.textContent = '#html-source-parallax pre::before { content: attr(data-source); }';
+        viewport.appendChild(sourceStyle);
         Object.assign(code.style, {
             margin: '0', padding: '0', border: '0', background: 'transparent',
             fontFamily: 'monospace', fontSize: '10pt', fontWeight: '400',
@@ -237,6 +240,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (img.src !== cached.src) img.src = cached.src;
                 img.style.display = 'block';
+                artworkInfo?.position();
             };
 
             if (cached.complete) render();
@@ -297,7 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 clearTimeout(state.timers.load);
                 state.timers.load = setTimeout(() => {
-                    if (state.stickyLink) updatePreview(state.stickyLink.href);
+                    if (isMobile() && state.stickyLink) updatePreview(state.stickyLink.href);
                 }, CONFIG.MOBILE_SCROLL_DELAY);
             } 
             // CRITICAL: Ensure the current sticky link stays lit if no better link is found
@@ -326,7 +330,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const contentObserver = new MutationObserver(() => {
             state.needsLayoutUpdate = true;
             // Force re-snap after DOM settles
-            if (state.isMobile()) {
+            if (isMobile()) {
                 requestAnimationFrame(() => updateStickyHighlight(true)); 
             }
         });
@@ -347,16 +351,32 @@ document.addEventListener('DOMContentLoaded', () => {
                         state.manualOverride = false; 
                         state.stickyLink = null;
                     }
-                    if (state.isMobile()) updateStickyHighlight(true);
+                    if (isMobile()) updateStickyHighlight(true);
                 }, 100);
             });
         }
 
         // --- 7. Event Delegation ---
 
+        const isMobile = () => !artworkInfo?.enabled() && state.isMobile();
+
+        const artworkInfo = window.initArtworkInfo?.({
+            gallery: document.getElementById('gallery-content'),
+            img,
+            selector: LINK_SELECTOR,
+            hoverDelay: CONFIG.DESKTOP_HOVER_DELAY,
+            showImage(link) {
+                state.stickyLink = null;
+                clearHighlights();
+                link.classList.add('mobile-hover');
+                updatePreview(link.href);
+            },
+            hideImage: hidePreview
+        });
+
         // Desktop Hover
         document.body.addEventListener('mouseover', (e) => {
-            if (state.isMobile()) return;
+            if (isMobile() || artworkInfo?.enabled()) return;
             const link = e.target.closest(LINK_SELECTOR);
             
             if (link) {
@@ -371,7 +391,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Desktop Leave
         document.body.addEventListener('mouseout', (e) => {
-            if (state.isMobile()) return;
+            if (isMobile() || artworkInfo?.enabled()) return;
             const link = e.target.closest(LINK_SELECTOR);
             if (link) {
                 clearTimeout(state.timers.hover);
@@ -384,7 +404,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const link = e.target.closest(LINK_SELECTOR);
             if (!link) return;
 
-            if (!state.isMobile()) return; 
+            if (!isMobile()) return;
 
             // Mobile Double-Tap
             if (state.allowClick && state.lastTapped === link) {
@@ -396,7 +416,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Mobile Scroll
         window.addEventListener('scroll', () => {
-            if (!state.isMobile()) return;
+            if (!isMobile()) return;
             
             if (!state.stickyLink) ensureMobileInit();
 
@@ -408,7 +428,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Mobile Touch Start
         document.body.addEventListener('touchstart', (e) => {
-            if (!state.isMobile()) return;
+            if (!isMobile()) return;
             
             state.touchStartY = e.touches[0].clientY;
             state.isScrolling = false;
@@ -418,7 +438,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Mobile Touch Move
         document.body.addEventListener('touchmove', (e) => {
-            if (!state.isMobile()) return;
+            if (!isMobile()) return;
             
             const currentY = e.touches[0].clientY;
             if (Math.abs(currentY - state.touchStartY) > CONFIG.SCROLL_THRESHOLD) {
@@ -428,7 +448,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Mobile Touch End
         document.body.addEventListener('touchend', (e) => {
-            if (!state.isMobile()) return;
+            if (!isMobile()) return;
 
             if (state.isScrolling) {
                 if (state.stickyLink) state.stickyLink.classList.add('mobile-hover');
@@ -465,7 +485,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Resize
         window.addEventListener('resize', () => {
             state.needsLayoutUpdate = true;
-            if (state.isMobile()) {
+            if (isMobile()) {
                 ensureMobileInit();
             } else {
                 if (state.stickyLink) {
@@ -478,12 +498,12 @@ document.addEventListener('DOMContentLoaded', () => {
         // Load
         window.addEventListener('load', () => {
             recalculateLayout();
-            if (state.isMobile()) ensureMobileInit();
+            if (isMobile()) ensureMobileInit();
         });
 
         // Init
         recalculateLayout();
-        if (state.isMobile()) ensureMobileInit();
+        if (isMobile()) ensureMobileInit();
     }
 
     initYouTubeEmbeds();

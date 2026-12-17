@@ -1,0 +1,28 @@
+.artwork-info {
+    position: fixed;
+    z-index: 1;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+    padding: 8px 10px;
+    border: 1px solid #fff;
+    background: transparent;
+}
+
+.artwork-info-title,
+.artwork-info-details > span,
+.artwork-info-details > a {
+    display: block;
+}
+
+.artwork-info-details {
+    display: block;
+    margin-top: 4px;
+}
+
+.artwork-info-description {
+    margin-top: 8px;
+}
+
+body:has(.art-decade-nav:is(:hover, :focus-within)) .artwork-info {
+    visibility: hidden;
+}

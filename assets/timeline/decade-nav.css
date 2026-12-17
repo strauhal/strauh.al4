@@ -1,0 +1,55 @@
+.art-decade-nav {
+    display: none;
+}
+
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
+    .art-decade-nav:not([hidden]) {
+        position: fixed;
+        z-index: 2;
+        inset-block: 0;
+        right: 12px;
+        height: max-content;
+        margin-block: auto;
+        display: grid;
+        justify-items: end;
+    }
+
+    .art-decade-mark {
+        padding: 0 6px;
+    }
+
+    .art-decade-preview {
+        display: none;
+        position: absolute;
+        inset-block: 0;
+        right: 100%;
+        height: max-content;
+        margin-block: auto;
+        box-sizing: border-box;
+        width: max-content;
+        max-width: 230px;
+        max-height: 90vh;
+        overflow: hidden;
+        padding: 8px 10px;
+        border: 1px solid #fff;
+        pointer-events: none;
+    }
+
+    .art-decade-preview-title {
+        display: block;
+        margin-bottom: 4px;
+    }
+
+    .art-decade-mark:focus-visible .art-decade-preview,
+    .art-decade-nav:hover .art-decade-mark:hover .art-decade-preview {
+        display: block;
+    }
+
+    .art-decade-nav:has(.art-decade-mark:hover) .art-decade-mark:not(:hover) .art-decade-preview {
+        display: none;
+    }
+
+    #gallery-content a[id^="art-decade-"] {
+        scroll-margin-top: 12px;
+    }
+}
